@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Student Performance Prediction System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --primary: #4f46e5;
+    --primary-light: #eef2ff;
+    --primary-dark: #3730a3;
+    --success: #16a34a;
+    --success-light: #f0fdf4;
+    --warning: #d97706;
+    --warning-light: #fffbeb;
+    --danger: #dc2626;
+    --danger-light: #fef2f2;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-400: #9ca3af;
+    --gray-500: #6b7280;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-800: #1f2937;
+    --gray-900: #111827;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.05);
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #f0f2f5;
+    color: var(--gray-800);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ── Sidebar ── */
+  .layout { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 220px;
+    background: var(--gray-900);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+  }
+  .sidebar-logo {
+    padding: 20px 16px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .sidebar-logo h1 { font-size: 15px; font-weight: 600; color: #fff; letter-spacing: -0.3px; }
+  .sidebar-logo p { font-size: 11px; color: var(--gray-400); margin-top: 2px; }
+
+  .sidebar-nav { padding: 12px 8px; flex: 1; overflow-y: auto; }
+  .nav-label { font-size: 10px; font-weight: 600; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.8px; padding: 8px 8px 4px; }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; color: var(--gray-400);
+    transition: background 0.15s, color 0.15s;
+    margin-bottom: 2px;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+  .nav-item.active { background: var(--primary); color: #fff; }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  .sidebar-footer {
+    padding: 12px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .user-pill {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px; border-radius: 8px; background: rgba(255,255,255,0.06);
+  }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #fff; flex-shrink: 0; }
+  .user-pill .name { font-size: 12px; font-weight: 500; color: #fff; }
+  .user-pill .role { font-size: 11px; color: var(--gray-500); }
+
+  /* ── Main ── */
+  .main { margin-left: 220px; flex: 1; display: flex; flex-direction: column; }
+
+  .topbar {
+    background: #fff;
+    border-bottom: 1px solid var(--gray-200);
+    padding: 0 24px;
+    height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-title { font-size: 15px; font-weight: 600; color: var(--gray-900); }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; }
+  .badge-notif {
+    width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--gray-200);
+    background: var(--gray-50); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative;
+  }
+  .badge-notif::after { content: ''; width: 7px; height: 7px; background: var(--danger); border-radius: 50%; position: absolute; top: 6px; right: 6px; border: 1.5px solid #fff; }
+  .btn { padding: 7px 14px; border-radius: 7px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.88; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-outline { background: #fff; color: var(--gray-700); border: 1px solid var(--gray-200); }
+
+  .content { padding: 24px; flex: 1; }
+
+  /* ── Sections (pages) ── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── Metric cards ── */
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .metric-card {
+    background: #fff; border-radius: var(--radius-lg); border: 1px solid var(--gray-200);
+    padding: 18px 20px; box-shadow: var(--shadow);
+  }
+  .metric-card .label { font-size: 12px; color: var(--gray-500); font-weight: 500; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .metric-card .value { font-size: 26px; font-weight: 700; color: var(--gray-900); letter-spacing: -0.5px; }
+  .metric-card .sub { font-size: 12px; color: var(--gray-500); margin-top: 4px; }
+  .metric-card .sub.up { color: var(--success); }
+  .metric-card .sub.down { color: var(--danger); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Grid layouts ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+  /* ── Card ── */
+  .card {
+    background: #fff; border-radius: var(--radius-lg); border: 1px solid var(--gray-200);
+    box-shadow: var(--shadow);
+  }
+  .card-header {
+    padding: 16px 20px; border-bottom: 1px solid var(--gray-100);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--gray-900); }
+  .card-body { padding: 20px; }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--gray-50); }
+  th { text-align: left; padding: 10px 14px; color: var(--gray-500); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--gray-200); }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--gray-50); }
+
+  /* ── Pills ── */
+  .pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .pill-green { background: var(--success-light); color: var(--success); }
+  .pill-yellow { background: var(--warning-light); color: var(--warning); }
+  .pill-red { background: var(--danger-light); color: var(--danger); }
+  .pill-blue { background: var(--primary-light); color: var(--primary); }
+  .pill-gray { background: var(--gray-100); color: var(--gray-600); }
+
+  /* ── Progress bar ── */
+  .progress-bar { background: var(--gray-100); border-radius: 20px; height: 6px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 20px; }
+
+  /* ── Score ring ── */
+  .score-ring { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring .score-text { position: absolute; font-size: 22px; font-weight: 700; color: var(--gray-900); }
+  .score-ring .score-sub { position: absolute; top: 58%; font-size: 10px; color: var(--gray-500); }
+
+  /* ── Prediction meter ── */
+  .pred-meter { background: linear-gradient(90deg, var(--danger-light) 0%, var(--warning-light) 40%, var(--success-light) 75%); border-radius: 20px; height: 10px; position: relative; }
+  .pred-needle { position: absolute; top: -4px; width: 18px; height: 18px; background: var(--gray-900); border-radius: 50%; transform: translateX(-50%); border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+
+  /* ── Form ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 12px; font-weight: 600; color: var(--gray-600); }
+  .form-group input, .form-group select {
+    border: 1px solid var(--gray-200); border-radius: 7px; padding: 8px 11px;
+    font-size: 13px; color: var(--gray-800); background: #fff;
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+
+  /* ── Predict result box ── */
+  .predict-result {
+    margin-top: 20px; padding: 20px; border-radius: var(--radius-lg);
+    border: 2px solid var(--primary); background: var(--primary-light);
+    display: none;
+  }
+  .predict-result.visible { display: block; }
+  .predict-grade { font-size: 36px; font-weight: 800; color: var(--primary); }
+  .predict-label { font-size: 13px; color: var(--gray-600); margin-top: 4px; }
+  .factor-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .factor-row { display: flex; align-items: center; gap: 10px; }
+  .factor-name { font-size: 12px; color: var(--gray-600); width: 140px; flex-shrink: 0; }
+  .factor-bar-wrap { flex: 1; background: var(--gray-100); border-radius: 20px; height: 7px; overflow: hidden; }
+  .factor-bar { height: 100%; border-radius: 20px; background: var(--primary); }
+  .factor-pct { font-size: 12px; font-weight: 600; color: var(--gray-700); width: 36px; text-align: right; }
+
+  /* ── Attendance calendar ── */
+  .att-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 12px; }
+  .att-day { aspect-ratio: 1; border-radius: 5px; font-size: 11px; display: flex; align-items: center; justify-content: center; font-weight: 500; }
+  .att-present { background: var(--success-light); color: var(--success); }
+  .att-absent { background: var(--danger-light); color: var(--danger); }
+  .att-holiday { background: var(--gray-100); color: var(--gray-400); }
+  .att-future { background: var(--gray-50); color: var(--gray-300); border: 1px dashed var(--gray-200); }
+
+  /* ── Search bar ── */
+  .search-bar {
+    display: flex; align-items: center; gap: 10px;
+    border: 1px solid var(--gray-200); border-radius: 8px;
+    padding: 8px 12px; background: #fff; width: 280px;
+  }
+  .search-bar input { border: none; outline: none; font-size: 13px; color: var(--gray-700); flex: 1; background: transparent; }
+  .search-bar svg { color: var(--gray-400); width: 15px; height: 15px; flex-shrink: 0; }
+
+  /* ── Charts ── */
+  .chart-box { position: relative; }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--gray-900); color: #fff; padding: 12px 18px;
+    border-radius: 10px; font-size: 13px; font-weight: 500;
+    box-shadow: var(--shadow-md); opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.25s, transform 0.25s;
+    z-index: 9999; pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ── Subject scores ── */
+  .subject-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .subject-name { font-size: 13px; color: var(--gray-700); width: 100px; flex-shrink: 0; }
+  .subject-bar-wrap { flex: 1; background: var(--gray-100); border-radius: 20px; height: 8px; overflow: hidden; }
+  .subject-bar { height: 100%; border-radius: 20px; }
+  .subject-score { font-size: 13px; font-weight: 600; color: var(--gray-800); width: 32px; text-align: right; }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .sidebar { width: 52px; }
+    .sidebar-logo h1, .sidebar-logo p, .nav-item span, .nav-label, .user-pill .name, .user-pill .role { display: none; }
+    .main { margin-left: 52px; }
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .two-col, .three-col { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+  }
+
+  .page-header { margin-bottom: 20px; }
+  .page-header h2 { font-size: 18px; font-weight: 700; color: var(--gray-900); }
+  .page-header p { font-size: 13px; color: var(--gray-500); margin-top: 3px; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1>EduPredict</h1>
+      <p>Performance System</p>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-label">Overview</div>
+      <div class="nav-item active" data-page="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Dashboard</span>
+      </div>
+      <div class="nav-label">Management</div>
+      <div class="nav-item" data-page="students">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Students</span>
+      </div>
+      <div class="nav-item" data-page="grades">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <span>Grades</span>
+      </div>
+      <div class="nav-item" data-page="attendance">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Attendance</span>
+      </div>
+      <div class="nav-label">Analytics</div>
+      <div class="nav-item" data-page="predict">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Predict</span>
+      </div>
+      <div class="nav-item" data-page="analytics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Analytics</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="avatar">AD</div>
+        <div>
+          <div class="name">Admin</div>
+          <div class="role">Teacher</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title" id="topbar-title">Dashboard</div>
+      <div class="topbar-actions">
+        <div class="search-bar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" placeholder="Search students…" id="globalSearch" />
+        </div>
+        <div class="badge-notif" title="Notifications">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </div>
+        <button class="btn btn-primary" id="topActionBtn">+ Add Student</button>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ═══════════ DASHBOARD ═══════════ -->
+      <section class="section active" id="page-dashboard">
+        <div class="page-header">
+          <h2>Overview</h2>
+          <p>Academic Year 2024–25 · Section A &amp; B</p>
+        </div>
+
+        <div class="metric-grid">
+          <div class="metric-card">
+            <div class="label"><span class="dot" style="background:#4f46e5"></span> Total Students</div>
+            <div class="value">248</div>
+            <div class="sub up">↑ 12 from last term</div>
+          </div>
+          <div class="metric-card">
+            <div class="label"><span class="dot" style="background:#16a34a"></span> Avg Score</div>
+            <div class="value">74.3%</div>
+            <div class="sub up">↑ 3.1% improvement</div>
+          </div>
+          <div class="metric-card">
+            <div class="label"><span class="dot" style="background:#d97706"></span> Avg Attendance</div>
+            <div class="value">87.5%</div>
+            <div class="sub down">↓ 1.2% vs last month</div>
+          </div>
+          <div class="metric-card">
+            <div class="label"><span class="dot" style="background:#dc2626"></span> At Risk</div>
+            <div class="value">23</div>
+            <div class="sub down">Needs intervention</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Performance Trend</span>
+              <span class="pill pill-blue">Last 6 months</span>
+            </div>
+            <div class="card-body chart-box" style="height:220px;">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Grade Distribution</span>
+              <span class="pill pill-gray">Current Term</span>
+            </div>
+            <div class="card-body chart-box" style="height:220px;">
+              <canvas id="gradeDistChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Subject-wise Average</span>
+            </div>
+            <div class="card-body">
+              <div class="subject-row"><span class="subject-name">Mathematics</span><div class="subject-bar-wrap"><div class="subject-bar" style="width:78%; background:#4f46e5;"></div></div><span class="subject-score">78</span></div>
+              <div class="subject-row"><span class="subject-name">Science</span><div class="subject-bar-wrap"><div class="subject-bar" style="width:72%; background:#0ea5e9;"></div></div><span class="subject-score">72</span></div>
+              <div class="subject-row"><span class="subject-name">English</span><div class="subject-bar-wrap"><div class="subject-bar" style="width:81%; background:#8b5cf6;"></div></div><span class="subject-score">81</span></div>
+              <div class="subject-row"><span class="subject-name">History</span><div class="subject-bar-wrap"><div class="subject-bar" style="width:65%; background:#f59e0b;"></div></div><span class="subject-score">65</span></div>
+              <div class="subject-row"><span class="subject-name">Computer</span><div class="subject-bar-wrap"><div class="subject-bar" style="width:88%; background:#10b981;"></div></div><span class="subject-score">88</span></div>
+              <div class="subject-row"><span class="subject-name">Tamil</span><div class="subject-bar-wrap"><div class="subject-bar" style="width:70%; background:#ef4444;"></div></div><span class="subject-score">70</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Top Performers</span>
+            </div>
+            <div class="card-body">
+              <div style="display:flex; flex-direction:column; gap:12px;">
+                <div style="display:flex;align-items:center;gap:12px;"><div class="avatar" style="background:#4f46e5;">AP</div><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Ananya Patel</div><div style="font-size:11px;color:var(--gray-500);">Rank 1 · 96.4%</div></div><span class="pill pill-green">A+</span></div>
+                <div style="display:flex;align-items:center;gap:12px;"><div class="avatar" style="background:#0ea5e9;">RK</div><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Rajan Kumar</div><div style="font-size:11px;color:var(--gray-500);">Rank 2 · 94.1%</div></div><span class="pill pill-green">A+</span></div>
+                <div style="display:flex;align-items:center;gap:12px;"><div class="avatar" style="background:#8b5cf6;">PS</div><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Priya Sharma</div><div style="font-size:11px;color:var(--gray-500);">Rank 3 · 92.7%</div></div><span class="pill pill-green">A</span></div>
+                <div style="display:flex;align-items:center;gap:12px;"><div class="avatar" style="background:#10b981;">MS</div><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Meera Subramanian</div><div style="font-size:11px;color:var(--gray-500);">Rank 4 · 91.0%</div></div><span class="pill pill-green">A</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════ STUDENTS ═══════════ -->
+      <section class="section" id="page-students">
+        <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;">
+          <div><h2>Students</h2><p>All enrolled students</p></div>
+          <div style="display:flex;gap:10px;">
+            <select id="filterClass" style="border:1px solid var(--gray-200);border-radius:7px;padding:7px 10px;font-size:13px;outline:none;">
+              <option>All Classes</option><option>Class 10A</option><option>Class 10B</option><option>Class 11A</option>
+            </select>
+            <select id="filterStatus" style="border:1px solid var(--gray-200);border-radius:7px;padding:7px 10px;font-size:13px;outline:none;">
+              <option>All Status</option><option>Excellent</option><option>Good</option><option>Average</option><option>At Risk</option>
+            </select>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body" style="padding:0;">
+            <div class="table-wrap">
+              <table id="studentTable">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Roll No</th>
+                    <th>Class</th>
+                    <th>Avg Score</th>
+                    <th>Attendance</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="studentBody">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════ GRADES ═══════════ -->
+      <section class="section" id="page-grades">
+        <div class="page-header"><h2>Grades &amp; Marks</h2><p>Enter and review student marks per subject</p></div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Enter Marks</span></div>
+            <div class="card-body">
+              <div style="display:flex;flex-direction:column;gap:14px;">
+                <div class="form-group">
+                  <label>Student</label>
+                  <select id="gradeStudent">
+                    <option>Ananya Patel</option><option>Rajan Kumar</option><option>Priya Sharma</option>
+                    <option>Meera Subramanian</option><option>Karthik Rajan</option><option>Divya Nair</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Subject</label>
+                  <select id="gradeSubject">
+                    <option>Mathematics</option><option>Science</option><option>English</option>
+                    <option>History</option><option>Computer</option><option>Tamil</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Exam Type</label>
+                  <select>
+                    <option>Mid Term</option><option>Final Exam</option><option>Unit Test 1</option><option>Unit Test 2</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Marks Obtained</label>
+                  <input type="number" id="marksInput" placeholder="e.g. 87" min="0" max="100" />
+                </div>
+                <div class="form-group">
+                  <label>Max Marks</label>
+                  <input type="number" value="100" />
+                </div>
+                <button class="btn btn-primary" onclick="saveGrade()" style="width:100%;justify-content:center;">Save Marks</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><span class="card-title">Recent Entries</span></div>
+            <div class="card-body" style="padding:0;">
+              <table>
+                <thead><tr><th>Student</th><th>Subject</th><th>Marks</th><th>Grade</th></tr></thead>
+                <tbody id="gradeEntries">
+                  <tr><td>Ananya Patel</td><td>Mathematics</td><td>96/100</td><td><span class="pill pill-green">A+</span></td></tr>
+                  <tr><td>Rajan Kumar</td><td>Science</td><td>88/100</td><td><span class="pill pill-green">A</span></td></tr>
+                  <tr><td>Priya Sharma</td><td>English</td><td>91/100</td><td><span class="pill pill-green">A+</span></td></tr>
+                  <tr><td>Karthik Rajan</td><td>History</td><td>64/100</td><td><span class="pill pill-yellow">C+</span></td></tr>
+                  <tr><td>Divya Nair</td><td>Computer</td><td>79/100</td><td><span class="pill pill-blue">B+</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Class Scorecard</span><span class="pill pill-gray">Mid Term 2024</span></div>
+          <div class="card-body" style="padding:0;">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Student</th><th>Maths</th><th>Science</th><th>English</th><th>History</th><th>Computer</th><th>Tamil</th><th>Total</th><th>Grade</th></tr></thead>
+                <tbody>
+                  <tr><td style="font-weight:600;">Ananya Patel</td><td>96</td><td>94</td><td>98</td><td>93</td><td>99</td><td>95</td><td><b>575</b></td><td><span class="pill pill-green">A+</span></td></tr>
+                  <tr><td style="font-weight:600;">Rajan Kumar</td><td>91</td><td>88</td><td>90</td><td>89</td><td>97</td><td>92</td><td><b>547</b></td><td><span class="pill pill-green">A+</span></td></tr>
+                  <tr><td style="font-weight:600;">Priya Sharma</td><td>85</td><td>88</td><td>93</td><td>87</td><td>91</td><td>80</td><td><b>524</b></td><td><span class="pill pill-green">A</span></td></tr>
+                  <tr><td style="font-weight:600;">Karthik Rajan</td><td>60</td><td>58</td><td>62</td><td>55</td><td>70</td><td>61</td><td><b>366</b></td><td><span class="pill pill-yellow">C</span></td></tr>
+                  <tr><td style="font-weight:600;">Divya Nair</td><td>74</td><td>79</td><td>77</td><td>72</td><td>83</td><td>75</td><td><b>460</b></td><td><span class="pill pill-blue">B</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════ ATTENDANCE ═══════════ -->
+      <section class="section" id="page-attendance">
+        <div class="page-header"><h2>Attendance</h2><p>Track daily student attendance</p></div>
+
+        <div class="metric-grid">
+          <div class="metric-card"><div class="label"><span class="dot" style="background:#16a34a;"></span> Present Today</div><div class="value">231</div><div class="sub up">93.1%</div></div>
+          <div class="metric-card"><div class="label"><span class="dot" style="background:#dc2626;"></span> Absent Today</div><div class="value">17</div><div class="sub down">6.9%</div></div>
+          <div class="metric-card"><div class="label"><span class="dot" style="background:#d97706;"></span> Monthly Avg</div><div class="value">87.5%</div><div class="sub">June 2025</div></div>
+          <div class="metric-card"><div class="label"><span class="dot" style="background:#4f46e5;"></span> Chronic Absent</div><div class="value">8</div><div class="sub down">&lt;75% attendance</div></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Mark Attendance — Today</span></div>
+            <div class="card-body" style="padding:0;">
+              <table id="attTable">
+                <thead><tr><th>Student</th><th>Class</th><th>Status</th><th>Mark</th></tr></thead>
+                <tbody id="attBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><span class="card-title">Monthly Calendar — Ananya Patel</span></div>
+            <div class="card-body">
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px;margin-bottom:8px;">
+                <div style="font-size:10px;color:var(--gray-400);font-weight:600;">S</div>
+                <div style="font-size:10px;color:var(--gray-400);font-weight:600;">M</div>
+                <div style="font-size:10px;color:var(--gray-400);font-weight:600;">T</div>
+                <div style="font-size:10px;color:var(--gray-400);font-weight:600;">W</div>
+                <div style="font-size:10px;color:var(--gray-400);font-weight:600;">T</div>
+                <div style="font-size:10px;color:var(--gray-400);font-weight:600;">F</div>
+                <div style="font-size:10px;color:var(--gray-400);font-weight:600;">S</div>
+              </div>
+              <div class="att-grid" id="attCalendar"></div>
+              <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:6px;font-size:12px;"><div style="width:10px;height:10px;border-radius:3px;background:var(--success-light);border:1px solid #bbf7d0;"></div>Present</div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:12px;"><div style="width:10px;height:10px;border-radius:3px;background:var(--danger-light);border:1px solid #fecaca;"></div>Absent</div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:12px;"><div style="width:10px;height:10px;border-radius:3px;background:var(--gray-100);border:1px solid var(--gray-200);"></div>Holiday</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════ PREDICT ═══════════ -->
+      <section class="section" id="page-predict">
+        <div class="page-header"><h2>Performance Prediction</h2><p>Enter student data to predict final exam outcome</p></div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Input Parameters</span></div>
+            <div class="card-body">
+              <div class="form-grid" style="gap:14px;">
+                <div class="form-group"><label>Student Name</label><input type="text" id="p_name" placeholder="Enter name" /></div>
+                <div class="form-group"><label>Class</label><select id="p_class"><option>Class 10A</option><option>Class 10B</option><option>Class 11A</option></select></div>
+                <div class="form-group"><label>Mid Term Score (%)</label><input type="number" id="p_midterm" placeholder="0–100" min="0" max="100" /></div>
+                <div class="form-group"><label>Attendance (%)</label><input type="number" id="p_attendance" placeholder="0–100" min="0" max="100" /></div>
+                <div class="form-group"><label>Assignments Done (%)</label><input type="number" id="p_assign" placeholder="0–100" min="0" max="100" /></div>
+                <div class="form-group"><label>Study Hours / Week</label><input type="number" id="p_study" placeholder="e.g. 8" min="0" max="60" /></div>
+                <div class="form-group"><label>Parent Involvement</label><select id="p_parent"><option value="3">High</option><option value="2">Medium</option><option value="1">Low</option></select></div>
+                <div class="form-group"><label>Extra Classes</label><select id="p_extra"><option value="1">Yes</option><option value="0">No</option></select></div>
+              </div>
+              <button class="btn btn-primary" onclick="runPrediction()" style="width:100%;justify-content:center;margin-top:18px;padding:10px;">Run Prediction</button>
+
+              <div class="predict-result" id="predictResult">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+                  <div>
+                    <div class="predict-grade" id="predictGrade">A</div>
+                    <div class="predict-label">Predicted Grade · <span id="predictScore">84%</span> Final Score</div>
+                  </div>
+                  <span class="pill pill-green" id="predictStatus">On Track</span>
+                </div>
+                <div class="factor-list" id="factorList"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><span class="card-title">Prediction Insights</span></div>
+            <div class="card-body">
+              <p style="font-size:13px;color:var(--gray-600);margin-bottom:16px;">Our model weighs these factors to predict final performance:</p>
+              <div style="display:flex;flex-direction:column;gap:14px;">
+                <div class="factor-row"><span class="factor-name">Mid Term Score</span><div class="factor-bar-wrap"><div class="factor-bar" style="width:40%;"></div></div><span class="factor-pct">40%</span></div>
+                <div class="factor-row"><span class="factor-name">Attendance</span><div class="factor-bar-wrap"><div class="factor-bar" style="width:25%;"></div></div><span class="factor-pct">25%</span></div>
+                <div class="factor-row"><span class="factor-name">Assignments</span><div class="factor-bar-wrap"><div class="factor-bar" style="width:15%;"></div></div><span class="factor-pct">15%</span></div>
+                <div class="factor-row"><span class="factor-name">Study Hours</span><div class="factor-bar-wrap"><div class="factor-bar" style="width:12%;"></div></div><span class="factor-pct">12%</span></div>
+                <div class="factor-row"><span class="factor-name">Parent Support</span><div class="factor-bar-wrap"><div class="factor-bar" style="width:5%;"></div></div><span class="factor-pct">5%</span></div>
+                <div class="factor-row"><span class="factor-name">Extra Classes</span><div class="factor-bar-wrap"><div class="factor-bar" style="width:3%;"></div></div><span class="factor-pct">3%</span></div>
+              </div>
+              <div style="margin-top:20px;padding:14px;background:var(--gray-50);border-radius:8px;border:1px solid var(--gray-200);">
+                <p style="font-size:12px;font-weight:600;color:var(--gray-700);margin-bottom:6px;">Risk Thresholds</p>
+                <div style="display:flex;flex-direction:column;gap:5px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--success);">● Excellent</span><span>≥ 85%</span></div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:#3b82f6;">● Good</span><span>70–84%</span></div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--warning);">● Average</span><span>50–69%</span></div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--danger);">● At Risk</span><span>&lt; 50%</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════ ANALYTICS ═══════════ -->
+      <section class="section" id="page-analytics">
+        <div class="page-header"><h2>Analytics</h2><p>Deep-dive into class performance data</p></div>
+
+        <div class="three-col">
+          <div class="card">
+            <div class="card-header"><span class="card-title">Pass Rate</span></div>
+            <div class="card-body" style="text-align:center;">
+              <canvas id="passRateChart" height="150"></canvas>
+              <p style="font-size:22px;font-weight:700;color:var(--gray-900);margin-top:8px;">89.5%</p>
+              <p style="font-size:12px;color:var(--gray-500);">Students passed this term</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">At-Risk Breakdown</span></div>
+            <div class="card-body" style="text-align:center;">
+              <canvas id="riskChart" height="150"></canvas>
+              <p style="font-size:13px;color:var(--gray-500);margin-top:8px;">23 students flagged</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Attendance vs Score</span></div>
+            <div class="card-body">
+              <canvas id="corrChart" height="160"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Monthly Performance by Subject</span><span class="pill pill-gray">2024–25</span></div>
+          <div class="card-body chart-box" style="height:260px;">
+            <canvas id="subjectTrendChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Add Student Modal (simple) -->
+<div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9000;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:16px;padding:28px;width:460px;max-width:94vw;box-shadow:0 20px 40px rgba(0,0,0,0.15);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:15px;font-weight:700;">Add New Student</h3>
+      <button onclick="closeModal()" style="border:none;background:none;cursor:pointer;font-size:20px;color:var(--gray-400);">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label>First Name</label><input type="text" id="m_fname" placeholder="e.g. Ananya" /></div>
+      <div class="form-group"><label>Last Name</label><input type="text" id="m_lname" placeholder="e.g. Patel" /></div>
+      <div class="form-group"><label>Roll Number</label><input type="text" id="m_roll" placeholder="e.g. 24" /></div>
+      <div class="form-group"><label>Class</label><select id="m_class"><option>Class 10A</option><option>Class 10B</option><option>Class 11A</option></select></div>
+    </div>
+    <button class="btn btn-primary" onclick="addStudent()" style="width:100%;justify-content:center;margin-top:18px;padding:10px;">Add Student</button>
+  </div>
+</div>
+
+<script>
+let students = [];
+
+async function loadStudents() {
+    try {
+        const response = await fetch("http://127.0.0.1:5000/api/students");
+        const data = await response.json();
+
+        students = data.map(s => ({
+            id: s.id,
+            name: s.name,
+            roll: s.roll,
+            cls: s.class,
+            score: s.score,
+            att: s.attendance,
+            status:
+                s.score >= 85 ? "Excellent" :
+                s.score >= 70 ? "Good" :
+                s.score >= 50 ? "Average" :
+                "At Risk"
+        }));
+
+        renderStudents();
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+// ── NAV ───────────────────────────────────────────
+const navItems = document.querySelectorAll('.nav-item[data-page]');
+const sections = document.querySelectorAll('.section');
+const titles = {dashboard:'Dashboard',students:'Students',grades:'Grades & Marks',attendance:'Attendance',predict:'Performance Prediction',analytics:'Analytics'};
+const btnLabels = {dashboard:'+ Add Student',students:'+ Add Student',grades:'Export CSV',attendance:'Export Report',predict:'Clear Form',analytics:'Download Report'};
+
+navItems.forEach(item => {
+  item.addEventListener('click', () => {
+    const page = item.dataset.page;
+    navItems.forEach(n => n.classList.remove('active'));
+    item.classList.add('active');
+    sections.forEach(s => s.classList.remove('active'));
+    document.getElementById('page-'+page).classList.add('active');
+    document.getElementById('topbar-title').textContent = titles[page];
+    document.getElementById('topActionBtn').textContent = btnLabels[page];
+  });
+});
+
+document.getElementById('topActionBtn').addEventListener('click', () => {
+  const active = document.querySelector('.nav-item.active').dataset.page;
+  if(active === 'students' || active === 'dashboard') openModal();
+  if(active === 'predict') clearPredict();
+});
+
+// ── MODAL ────────────────────────────────────────
+function openModal(){ document.getElementById('modal').style.display='flex'; }
+function closeModal(){ document.getElementById('modal').style.display='none'; }
+document.getElementById('modal').addEventListener('click', e => { if(e.target === document.getElementById('modal')) closeModal(); });
+
+async function addStudent() {
+    const fn = document.getElementById('m_fname').value.trim();
+    const ln = document.getElementById('m_lname').value.trim();
+    const roll = document.getElementById('m_roll').value.trim();
+    const cls = document.getElementById('m_class').value;
+
+    if (!fn || !ln || !roll) {
+        showToast('Please fill all fields');
+        return;
+    }
+
+    try {
+        await fetch("http://127.0.0.1:5000/api/students", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                name: fn + " " + ln,
+                roll: roll,
+                class: cls,
+                score: 80,
+                attendance: 90
+            })
+        });
+
+        await loadStudents();
+
+        closeModal();
+        showToast('Student added successfully!');
+
+        document.getElementById('m_fname').value = '';
+        document.getElementById('m_lname').value = '';
+        document.getElementById('m_roll').value = '';
+
+    } catch (error) {
+        console.error(error);
+        showToast('Error adding student');
+    }
+}
+
+// ── STUDENTS TABLE ───────────────────────────────
+function getStatusPill(s) {
+  if(s==='Excellent') return '<span class="pill pill-green">Excellent</span>';
+  if(s==='Good') return '<span class="pill pill-blue">Good</span>';
+  if(s==='Average') return '<span class="pill pill-yellow">Average</span>';
+  return '<span class="pill pill-red">At Risk</span>';
+}
+function renderStudents(filter='', clsFilter='', statusFilter='') {
+  const body = document.getElementById('studentBody');
+  const colors = ['#4f46e5','#0ea5e9','#8b5cf6','#10b981','#f59e0b','#ef4444','#ec4899','#14b8a6'];
+  const list = students.filter(s => {
+    const nameOk = s.name.toLowerCase().includes(filter.toLowerCase());
+    const clsOk = !clsFilter || clsFilter==='All Classes' || s.cls===clsFilter;
+    const statusOk = !statusFilter || statusFilter==='All Status' || s.status===statusFilter;
+    return nameOk && clsOk && statusOk;
+  });
+  body.innerHTML = list.map((s,i) => {
+    const col = s.col || colors[i % colors.length];
+    const init = s.initials || s.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    const barColor = s.score>=85?'#16a34a':s.score>=70?'#4f46e5':s.score>=50?'#d97706':'#dc2626';
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:10px;">
+        <div class="avatar" style="background:${col};width:32px;height:32px;font-size:11px;">${init}</div>
+        <div><div style="font-weight:600;">${s.name}</div><div style="font-size:11px;color:var(--gray-500);">${s.cls}</div></div>
+      </div></td>
+      <td>${s.roll}</td>
+      <td>${s.cls}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:60px;background:var(--gray-100);border-radius:20px;height:5px;overflow:hidden;">
+            <div style="width:${s.score}%;height:100%;border-radius:20px;background:${barColor};"></div>
+          </div>
+          <span style="font-weight:600;">${s.score}%</span>
+        </div>
+      </td>
+      <td>${s.att}%</td>
+      <td>${getStatusPill(s.status)}</td>
+      <td>
+    <button class="btn btn-outline"
+        style="padding:5px 10px;font-size:12px;"
+        onclick="viewStudent('${s.name}')">
+        View
+    </button>
+
+    <button
+        style="padding:5px 10px;font-size:12px;margin-left:5px;background:red;color:white;border:none;border-radius:6px;"
+        onclick="deleteStudent(${s.id})">
+        Delete
+    </button>
+</td>
+    </tr>`;
+  }).join('');
+}
+loadStudents();
+
+document.getElementById('filterClass').addEventListener('change', applyFilters);
+document.getElementById('filterStatus').addEventListener('change', applyFilters);
+document.getElementById('globalSearch').addEventListener('input', applyFilters);
+function applyFilters() {
+  renderStudents(
+    document.getElementById('globalSearch').value,
+    document.getElementById('filterClass').value,
+    document.getElementById('filterStatus').value
+  );
+}
+
+function viewStudent(name){
+
+    const student = students.find(s => s.name === name);
+
+    if(!student){
+        alert("Student not found");
+        return;
+    }
+
+    alert(
+        "Student Profile\n\n" +
+        "Name: " + student.name + "\n" +
+        "Roll No: " + student.roll + "\n" +
+        "Class: " + student.cls + "\n" +
+        "Score: " + student.score + "%\n" +
+        "Attendance: " + student.att + "%\n" +
+        "Status: " + student.status
+    );
+}
+
+function deleteStudent(id){
+    students = students.filter(s => s.id !== id);
+    renderStudents();
+    showToast('Student deleted successfully!');
+}
+
+// ── GRADES ──────────────────────────────────────
+function saveGrade() {
+  const student = document.getElementById('gradeStudent').value;
+  const subject = document.getElementById('gradeSubject').value;
+  const marks = document.getElementById('marksInput').value;
+  if(!marks){ showToast('Please enter marks'); return; }
+  const m = parseInt(marks);
+  const grade = m>=90?'A+':m>=80?'A':m>=70?'B+':m>=60?'B':m>=50?'C+':'F';
+  const pillClass = m>=80?'pill-green':m>=60?'pill-blue':m>=50?'pill-yellow':'pill-red';
+  const tbody = document.getElementById('gradeEntries');
+  const row = document.createElement('tr');
+  row.innerHTML = `<td>${student}</td><td>${subject}</td><td>${m}/100</td><td><span class="pill ${pillClass}">${grade}</span></td>`;
+  tbody.insertBefore(row, tbody.firstChild);
+  document.getElementById('marksInput').value = '';
+  showToast('Marks saved!');
+}
+
+// ── ATTENDANCE ─────────────────────────────────
+const attStudents = [
+  {name:'Ananya Patel', cls:'10A'},
+  {name:'Rajan Kumar', cls:'10A'},
+  {name:'Priya Sharma', cls:'10B'},
+  {name:'Meera Subramanian', cls:'10B'},
+  {name:'Karthik Rajan', cls:'11A'},
+  {name:'Divya Nair', cls:'10A'},
+];
+const attStatus = {};
+function renderAttTable() {
+  const body = document.getElementById('attBody');
+  body.innerHTML = attStudents.map(s => {
+    const st = attStatus[s.name] || 'unmarked';
+    return `<tr>
+      <td style="font-weight:500;">${s.name}</td>
+      <td>Class ${s.cls}</td>
+      <td id="att-status-${s.name.replace(/\s/g,'-')}">${st==='present'?'<span class="pill pill-green">Present</span>':st==='absent'?'<span class="pill pill-red">Absent</span>':'<span class="pill pill-gray">—</span>'}</td>
+      <td>
+        <button class="btn btn-outline" style="padding:4px 8px;font-size:11px;color:var(--success);" onclick="markAtt('${s.name}','present')">✓</button>
+        <button class="btn btn-outline" style="padding:4px 8px;font-size:11px;color:var(--danger);margin-left:4px;" onclick="markAtt('${s.name}','absent')">✗</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function markAtt(name, st) {
+  attStatus[name] = st;
+  renderAttTable();
+  showToast(name+' marked '+st);
+}
+renderAttTable();
+
+// Attendance calendar
+(function buildCalendar(){
+  const cal = document.getElementById('attCalendar');
+  const pattern = [1,1,1,1,1,0,0, 1,1,0,1,1,0,0, 1,1,1,1,1,0,0, 1,0,1,1,1,0,0, 1,1,1,1,1,0,0];
+  // 2 empty days offset (June starts Sunday)
+  for(let i=0;i<1;i++){
+    const d=document.createElement('div');
+    d.className='att-day att-future';
+    cal.appendChild(d);
+  }
+  for(let i=1;i<=30;i++){
+    const d=document.createElement('div');
+    d.textContent=i;
+    const idx=i-1;
+    const dow=idx%7;
+    if(i>17) d.className='att-day att-future';
+    else if(dow===5||dow===6) d.className='att-day att-holiday';
+    else d.className='att-day '+(pattern[idx]?'att-present':'att-absent');
+    cal.appendChild(d);
+  }
+})();
+
+// ── PREDICT ─────────────────────────────────────
+function runPrediction() {
+  const midterm = parseFloat(document.getElementById('p_midterm').value)||0;
+  const att = parseFloat(document.getElementById('p_attendance').value)||0;
+  const assign = parseFloat(document.getElementById('p_assign').value)||0;
+  const study = parseFloat(document.getElementById('p_study').value)||0;
+  const parent = parseInt(document.getElementById('p_parent').value)||1;
+  const extra = parseInt(document.getElementById('p_extra').value)||0;
+
+  if(!midterm && !att){ showToast('Please enter at least Mid Term score and Attendance'); return; }
+
+  const studyNorm = Math.min(study/20*100, 100);
+  const parentNorm = (parent/3)*100;
+  const extraBonus = extra ? 5 : 0;
+
+  const predicted = Math.min(100, Math.round(
+    midterm*0.40 + att*0.25 + assign*0.15 + studyNorm*0.12 + parentNorm*0.05 + extraBonus*0.03
+  ));
+
+  const grade = predicted>=90?'A+':predicted>=80?'A':predicted>=70?'B+':predicted>=60?'B':predicted>=50?'C':'F';
+  const statusText = predicted>=85?'On Track':predicted>=60?'Needs Attention':'At Risk';
+  const statusClass = predicted>=85?'pill-green':predicted>=60?'pill-yellow':'pill-red';
+
+  document.getElementById('predictGrade').textContent = grade;
+  document.getElementById('predictScore').textContent = predicted+'%';
+  const sEl = document.getElementById('predictStatus');
+  sEl.textContent = statusText;
+  sEl.className = 'pill '+statusClass;
+
+  const factors = [
+    {name:'Mid Term Score', value:midterm, weight:40},
+    {name:'Attendance', value:att, weight:25},
+    {name:'Assignments', value:assign, weight:15},
+    {name:'Study Hours', value:Math.round(studyNorm), weight:12},
+    {name:'Parent Support', value:Math.round(parentNorm), weight:5},
+    {name:'Extra Classes', value:extra?100:0, weight:3},
+  ];
+  const fl = document.getElementById('factorList');
+  fl.innerHTML = factors.map(f => `
+    <div class="factor-row">
+      <span class="factor-name" style="font-size:12px;color:var(--gray-600);width:140px;">${f.name}</span>
+      <div class="factor-bar-wrap"><div class="factor-bar" style="width:${f.value}%;"></div></div>
+      <span class="factor-pct" style="font-size:12px;font-weight:600;color:var(--gray-700);width:36px;text-align:right;">${f.value}%</span>
+    </div>
+  `).join('');
+
+  document.getElementById('predictResult').classList.add('visible');
+  showToast('Prediction complete!');
+}
+function clearPredict(){
+  ['p_name','p_midterm','p_attendance','p_assign','p_study'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('predictResult').classList.remove('visible');
+  showToast('Form cleared');
+}
+
+// ── TOAST ────────────────────────────────────────
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ── CHARTS ──────────────────────────────────────
+window.addEventListener('load', () => {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun'];
+
+  // Trend
+  new Chart(document.getElementById('trendChart'), {
+    type:'line',
+    data:{
+      labels:months,
+      datasets:[
+        {label:'Avg Score',data:[68,71,70,74,73,76],borderColor:'#4f46e5',backgroundColor:'rgba(79,70,229,0.08)',tension:0.4,fill:true,pointRadius:4,pointBackgroundColor:'#4f46e5'},
+        {label:'Attendance',data:[85,87,83,88,87,90],borderColor:'#10b981',backgroundColor:'rgba(16,185,129,0.08)',tension:0.4,fill:true,pointRadius:4,pointBackgroundColor:'#10b981'}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12,padding:12}}},scales:{y:{beginAtZero:false,min:50,max:100,grid:{color:'#f3f4f6'},ticks:{font:{size:10}}},x:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+
+  // Grade dist
+  new Chart(document.getElementById('gradeDistChart'), {
+    type:'doughnut',
+    data:{
+      labels:['A+ (>90)','A (80-90)','B (70-79)','C (60-69)','Fail (<60)'],
+      datasets:[{data:[42,68,79,38,21],backgroundColor:['#16a34a','#4f46e5','#0ea5e9','#d97706','#dc2626'],borderWidth:0,hoverOffset:4}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12,padding:10}}},cutout:'60%'}
+  });
+
+  // Pass rate (pie)
+  new Chart(document.getElementById('passRateChart'), {
+    type:'doughnut',
+    data:{labels:['Passed','Failed'],datasets:[{data:[89.5,10.5],backgroundColor:['#4f46e5','#f3f4f6'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'70%'}
+  });
+
+  // Risk (pie)
+  new Chart(document.getElementById('riskChart'), {
+    type:'doughnut',
+    data:{labels:['Low Attendance','Low Score','Both Factors'],datasets:[{data:[9,8,6],backgroundColor:['#d97706','#dc2626','#9333ea'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12,padding:8}}},cutout:'55%'}
+  });
+
+  // Correlation scatter
+  new Chart(document.getElementById('corrChart'), {
+    type:'scatter',
+    data:{datasets:[{label:'Students',data:[
+      {x:98,y:96},{x:95,y:91},{x:90,y:88},{x:88,y:84},{x:85,y:80},
+      {x:80,y:75},{x:79,y:77},{x:72,y:64},{x:70,y:68},{x:62,y:48},
+      {x:60,y:55},{x:75,y:72},{x:84,y:82},{x:91,y:89},{x:66,y:58}
+    ],backgroundColor:'rgba(79,70,229,0.6)',pointRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{
+        x:{title:{display:true,text:'Attendance %',font:{size:10}},min:50,max:100,grid:{color:'#f3f4f6'},ticks:{font:{size:9}}},
+        y:{title:{display:true,text:'Score %',font:{size:10}},min:40,max:100,grid:{color:'#f3f4f6'},ticks:{font:{size:9}}}
+      }
+    }
+  });
+
+  // Subject trend
+  new Chart(document.getElementById('subjectTrendChart'), {
+    type:'line',
+    data:{
+      labels:months,
+      datasets:[
+        {label:'Maths',data:[72,74,73,77,76,78],borderColor:'#4f46e5',tension:0.4,pointRadius:3,fill:false},
+        {label:'Science',data:[68,70,69,73,71,74],borderColor:'#0ea5e9',tension:0.4,pointRadius:3,fill:false},
+        {label:'English',data:[75,77,78,80,81,83],borderColor:'#8b5cf6',tension:0.4,pointRadius:3,fill:false},
+        {label:'History',data:[60,62,61,65,64,67],borderColor:'#f59e0b',tension:0.4,pointRadius:3,fill:false},
+        {label:'Computer',data:[80,82,84,85,87,88],borderColor:'#10b981',tension:0.4,pointRadius:3,fill:false},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12,padding:12}}},scales:{y:{beginAtZero:false,min:50,max:100,grid:{color:'#f3f4f6'},ticks:{font:{size:10}}},x:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+});
+</script>
+</body>
+</html>
